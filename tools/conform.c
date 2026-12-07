@@ -134,7 +134,10 @@ typedef struct ctx {
     /* What one pass over the chunks' contents found. The three chunk
      * rules and two by-part rules all read it. */
     int scanned, scan_ciphertext;
-    char frame_fail[160], varint_fail[160], stream_fail[160], utf8_fail[160], flags_fail[160];
+    /* Sized like lfac_rule_report.detail, where these end up. The longest
+     * message is 107 bytes around a chunk name of at most 79, and GCC's
+     * -Wformat-truncation rejects a buffer that cannot hold it. */
+    char frame_fail[200], varint_fail[200], stream_fail[200], utf8_fail[200], flags_fail[200];
 
     uint8_t *seek; /* SEEK's body */
     size_t seek_len;

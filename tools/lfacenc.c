@@ -1412,7 +1412,7 @@ static int build_edition(const manifest *m, const json_value *ed, size_t e, uint
         if ((an == NULL || kk != k) && run_len > 0) {
             uint8_t *raw = NULL;
             size_t raw_len = 0;
-            char name[48];
+            char name[64];
             if (lfac_anchor_stream_encode(run, run_len, &raw, &raw_len) != LFAC_OK) {
                 say("out of memory");
                 return EXIT_USAGE;
@@ -1594,7 +1594,7 @@ static int write_input_json(const char *dir, const manifest *m, const plan *p,
 static void remove_input(const char *dir, const text_plan *tp, size_t n_chapters)
 {
     size_t e, k;
-    char name[48];
+    char name[64]; /* "sync-" and ".zst" around two 20-digit size_t values */
 
     static const char *const names[] = {"input.json", "audio.pkts", "waveform.peaks",
                                         "thumb.jpg", "cover.jpg"};

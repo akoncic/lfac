@@ -31,18 +31,25 @@ static double *load(const char *path, int channels, long *frames)
     double *mono;
     int c;
 
-    if (f == NULL || fseek(f, 0, SEEK_END) != 0 || (len = ftell(f)) < 0) {
+    if (f == NULL) {
+        return NULL;
+    }
+    if (fseek(f, 0, SEEK_END) != 0 || (len = ftell(f)) < 0) {
+        fclose(f);
         return NULL;
     }
     rewind(f);
     raw = malloc((size_t)len + 1);
     if (raw == NULL || fread(raw, 1, (size_t)len, f) != (size_t)len) {
+        free(raw);
+        fclose(f);
         return NULL;
     }
     fclose(f);
     *frames = len / (2 * channels);
     mono = malloc((size_t)(*frames + 1) * sizeof *mono);
     if (mono == NULL) {
+        free(raw);
         return NULL;
     }
     /* Channels are summed: alignment is the same for all of them. */
@@ -91,6 +98,8 @@ int main(int argc, char **argv)
     b = load(argv[2], channels, &nb);
     if (a == NULL || b == NULL || na != nb || na <= 2 * max_lag) {
         fputs("pcmcmp: the inputs are unreadable, of different length, or too short\n", stderr);
+        free(a);
+        free(b);
         return 3;
     }
     n = na;
@@ -113,5 +122,9 @@ int main(int argc, char **argv)
         printf("%s%.1f", p ? "," : "", err_db(a, b, p * 960, (p + 1) * 960));
     }
     printf("]}\n");
+    /* The tests run this under LeakSanitizer, which turns memory still held
+     * at exit into a failing status. */
+    free(a);
+    free(b);
     return 0;
 }

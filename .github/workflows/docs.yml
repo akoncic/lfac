@@ -36,7 +36,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y doxygen
       - name: Build
-        run: doxygen Doxyfile
+        # Doxygen creates only the last component of OUTPUT_DIRECTORY
+        # (build/doxygen), and build/ is not in a fresh checkout.
+        run: |
+          mkdir -p build
+          doxygen Doxyfile
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/doxygen/html
