@@ -1,0 +1,71 @@
+name: Bug report
+description: A tool or the library does something wrong, crashes, or disagrees with the specification
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a suspected security vulnerability here. A crash, hang or memory error on a crafted file counts as one. Use the Security tab, as SECURITY.md describes.
+
+        Do not attach copyrighted audio. A file made from a few seconds of your own recording, or one of the files in `tests/golden/`, is enough for most reports.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - lfacenc
+        - lfacdec
+        - lfacinfo
+        - lfacconform
+        - lfacpack
+        - lfacprotect / lfacunprotect
+        - liblfac (library API)
+        - Specification or documentation
+        - Build, tests or release archives
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release (for example v0.1.0) or the commit you built from
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, CPU architecture and compiler. Say whether you used a release archive or built from source
+      placeholder: Ubuntu 24.04, arm64, GCC 13, built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, and the input they ran on. For lfacenc include the manifest. For lfacpack include or describe the packaging input
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What the tool printed and its exit status. If an LFAC file is involved, the output of `lfacconform <file>` and `lfacinfo --json <file>` usually answers the first questions
+      render: text
+  - type: textarea
+    id: spec
+    attributes:
+      label: Specification reference
+      description: If the behavior disagrees with the specification, the section (for example A.11) or the conformance rule (for example SEEK-ENTRY-EXACT) and how you read it
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else

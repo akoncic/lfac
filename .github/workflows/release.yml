@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Antun Koncic
+#
+# Builds the tools for each supported platform and publishes them as a GitHub
+# release when a version tag is pushed. The tag must match the version in
+# CMakeLists.txt: tag v0.1.0 for project version 0.1.0.
+#
+# lfacenc links libsndfile, libsoxr and libebur128 as shared libraries and the
+# archives do not contain them. libsndfile and libsoxr are LGPL, and linking
+# them dynamically keeps the archive's licence terms simple. The other tools
+# are self-contained.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: linux-x86_64
+            runner: ubuntu-24.04
+          - name: linux-arm64
+            runner: ubuntu-24.04-arm
+          - name: macos-arm64
+            runner: macos-15
+          - name: macos-x86_64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag against the project version
+        run: |
+          version=$(sed -n 's/^project(lfac VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match project version $version" >&2
+            exit 1
+          fi
+          echo "LFAC_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install audio libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsndfile1-dev libsoxr-dev libebur128-dev
+
+      - name: Install audio libraries (macOS)
+        if: runner.os == 'macOS'
+        run: brew install libsndfile libsoxr libebur128
+
+      - name: Configure
+        run: cmake --preset release
+
+      - name: Build
+        run: cmake --build --preset release --parallel
+
+      # The C unit tests only. The Python suite runs in the ci workflow.
+      - name: Test
+        run: ctest --preset release
+
+      - name: Package
+        run: |
+          set -eu
+          name="lfac-$LFAC_VERSION-${{ matrix.name }}"
+          stage="stage/$name"
+          cmake --install build/release --prefix "$stage" --strip
+
+          # A release without the encoder is not what the notes promise.
+          for tool in lfacenc lfacdec lfacinfo lfacconform lfacpack lfacprotect lfacunprotect; do
+            test -x "$stage/bin/$tool" || { echo "missing $tool" >&2; exit 1; }
+          done
+          "$stage/bin/lfacconform" tests/golden/minimal.lfac
+
+          cp LICENSE NOTICE "$stage/"
+          cp packaging/RELEASE-README.md "$stage/README.md"
+          mkdir "$stage/licenses"
+          tar -xzOf third_party/tarballs/opus-1.6.1.tar.gz opus-1.6.1/COPYING > "$stage/licenses/libopus.txt"
+          tar -xzOf third_party/tarballs/zstd-1.5.7.tar.gz zstd-1.5.7/LICENSE > "$stage/licenses/zstd.txt"
+          # xxHash is vendored as one header, and its licence is the comment at its top.
+          sed -n '1,/\*\//p' third_party/xxhash/xxhash.h > "$stage/licenses/xxhash.txt"
+          cp third_party/tiny-aes-c/unlicense.txt "$stage/licenses/tiny-aes-c.txt"
+
+          tar -C stage -czf "$name.tar.gz" "$name"
+          if command -v sha256sum >/dev/null; then
+            sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          else
+            shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lfac-${{ matrix.name }}
+          path: |
+            lfac-*.tar.gz
+            lfac-*.tar.gz.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write the release notes
+        run: |
+          cat > notes.md <<'NOTES'
+          Prebuilt command-line tools for Linux and macOS, x86_64 and arm64.
+
+          Six tools are self-contained. `lfacenc` needs libsndfile, libsoxr and libebur128 from the system:
+
+          - macOS: `brew install libsndfile libsoxr libebur128`
+          - Debian or Ubuntu: `sudo apt-get install libsndfile1 libsoxr0 libebur128-1`
+
+          The Linux archives were built on Ubuntu 24.04. Each archive has a `.sha256` file beside it.
+          NOTES
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "LFAC $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --verify-tag

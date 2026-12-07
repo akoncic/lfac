@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Antun Koncic
+# The nightly fuzz run: 24 CPU-hours in total across the six
+# targets, four hours each, with libFuzzer under ASan and UBSan.
+#
+# A crash, a leak or a sanitizer error fails the job and uploads the input
+# that caused it. Each target's corpus is cached from night to night, so
+# a run starts from what the last one learned.
+name: fuzz
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: "14400"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [header, meta, nav, text_dirs, chunk_streams, footer]
+    env:
+      CC: clang
+      SECONDS_PER_TARGET: ${{ github.event.inputs.seconds || '14400' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tests/gen packages
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r tests/gen/requirements.txt
+      - name: Configure
+        run: cmake --preset fuzz
+      - name: Build
+        run: cmake --build --preset fuzz --target fuzz_${{ matrix.target }}
+      - name: Restore the corpus
+        uses: actions/cache@v4
+        with:
+          path: fuzz-work/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Seeds
+        run: |
+          mkdir -p fuzz-work/corpus/${{ matrix.target }} fuzz-work/crashes
+          cd tests/gen && ../../.venv/bin/python fuzzseeds.py --write ../../fuzz-work/seeds
+      - name: Fuzz
+        run: |
+          max_len=4096
+          if [ "${{ matrix.target }}" = header ]; then max_len=65536; fi
+          build/fuzz/tests/fuzz/fuzz_${{ matrix.target }} \
+            -max_total_time="$SECONDS_PER_TARGET" -max_len=$max_len -timeout=20 \
+            -rss_limit_mb=2048 -print_final_stats=1 \
+            -artifact_prefix=fuzz-work/crashes/ \
+            fuzz-work/corpus/${{ matrix.target }} fuzz-work/seeds/${{ matrix.target }}
+      - name: Upload what crashed it
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: fuzz-work/crashes/

@@ -1,0 +1,55 @@
+# Doxygen configuration for the liblfac API reference.
+# Run "doxygen" in the repository root. Output goes to build/doxygen/html.
+# Options not set here keep Doxygen's defaults.
+
+PROJECT_NAME           = "LFAC"
+PROJECT_NUMBER         = 0.1.0
+PROJECT_BRIEF          = "Long-form audio container: reference implementation"
+OUTPUT_DIRECTORY       = build/doxygen
+
+INPUT                  = README.md \
+                         include/lfac \
+                         docs/format-overview.md \
+                         docs/lfac-addendum-a.md \
+                         docs/lfac-paper.md \
+                         docs/conformance.md \
+                         docs/design-notes.md \
+                         docs/benchmarks.md \
+                         docs/packaging-input.md
+FILE_PATTERNS          = *.h *.md
+RECURSIVE              = NO
+USE_MDFILE_AS_MAINPAGE = README.md
+INPUT_ENCODING         = UTF-8
+
+# The headers are C, and their comments open with a one-sentence summary.
+OPTIMIZE_OUTPUT_FOR_C  = YES
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+TOC_INCLUDE_HEADINGS   = 3
+
+# Every public declaration is listed, documented or not, so a gap in the
+# comments shows up as an empty entry and not as a missing one.
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = NO
+TYPEDEF_HIDES_STRUCT   = YES
+SORT_MEMBER_DOCS       = NO
+STRIP_FROM_PATH        = include
+STRIP_FROM_INC_PATH    = include
+FULL_PATH_NAMES        = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+HTML_COLORSTYLE        = AUTO_LIGHT
+SOURCE_BROWSER         = NO
+VERBATIM_HEADERS       = YES
+HAVE_DOT               = NO
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_AS_ERROR          = NO
