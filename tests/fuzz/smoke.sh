@@ -23,6 +23,12 @@ work=$(cd "$work" && pwd)
 build=$(cd "$build" && pwd)
 (cd "$here/../gen" && "$python" fuzzseeds.py --write "$work/seeds") || exit 3
 
+# No allocation stacks in ASan reports, as in the nightly run: recording
+# them makes memory grow for as long as a target runs (README.md, "Memory").
+# Set ASAN_OPTIONS yourself to get them back.
+ASAN_OPTIONS=${ASAN_OPTIONS:-malloc_context_size=0}
+export ASAN_OPTIONS
+
 failed=0
 pids=""
 for t in header meta nav text_dirs chunk_streams footer; do
