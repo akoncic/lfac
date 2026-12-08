@@ -56,6 +56,15 @@ jobs:
           mkdir -p fuzz-work/corpus/${{ matrix.target }} fuzz-work/crashes
           cd tests/gen && ../../.venv/bin/python fuzzseeds.py --write ../../fuzz-work/seeds
       - name: Fuzz
+        # ASan keeps the call stack of every allocation and never drops a
+        # distinct one. The meta target allocates inside recursion, so the
+        # set kept growing and a run reached -rss_limit_mb before its four
+        # hours were up. Recording no allocation stacks keeps memory flat
+        # (tests/fuzz/README.md, "Memory"). A report still has the stack of
+        # the faulting access, and replaying the uploaded input without this
+        # option gives the allocation and free stacks.
+        env:
+          ASAN_OPTIONS: malloc_context_size=0
         run: |
           max_len=4096
           if [ "${{ matrix.target }}" = header ]; then max_len=65536; fi

@@ -43,6 +43,36 @@ target for longer, or to replay a crash file:
 all, and uploads any input that crashed one. It can also be started by hand with a shorter
 time.
 
+## Memory
+
+The nightly run and `smoke.sh` set `ASAN_OPTIONS=malloc_context_size=0`, so ASan records no
+call stack for an allocation or a free. Without it ASan keeps every distinct allocation
+stack for the life of the process. `fuzz_meta` allocates inside the CBOR walk's recursion,
+which gives the fuzzer an endless supply of new stacks, and its memory grows until it
+reaches `-rss_limit_mb`. Run 1 of the fuzz workflow
+([47891813481](https://github.com/akoncic/lfac/actions/runs/47891813481)) ended that way:
+`fuzz_meta` stopped with an out-of-memory error after 1 h 45 min at 2048 MB, with 25 MB of
+live heap. The other five targets finished their four hours between 173 and 491 MB.
+
+Resident memory of `fuzz_meta` over ten minutes, from the five seeds and an empty corpus
+(clang 18.1.3, Ubuntu 24.04 arm64 in Docker, one run per setting):
+
+| `ASAN_OPTIONS` | 1 min | 5 min | 10 min |
+|---|---|---|---|
+| default | 550 MB | 807 MB | 1025 MB |
+| `malloc_context_size=0` | 620 MB | 620 MB | 638 MB |
+| `quarantine_size_mb=1` | 81 MB | 123 MB | 191 MB |
+| both | 59 MB | 60 MB | 60 MB |
+
+A smaller quarantine lowers the level and does not stop the growth, and it weakens
+use-after-free detection, so only the first option is set.
+
+What it costs: a report of a heap error still has the stack of the access that faulted,
+and no longer says where the block was allocated or freed. To get those, replay the crash
+file without the option:
+
+    ASAN_OPTIONS= build/fuzz/tests/fuzz/fuzz_meta crash-<hash>
+
 ## Without libFuzzer
 
 In an ordinary build the same sources are linked with `standalone.c`, a driver that runs
